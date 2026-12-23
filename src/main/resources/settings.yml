@@ -4,6 +4,15 @@ decreaseTime: true
 gameMode: Classic
 blocksToWin: 5
 
+# How long the pre-game countdown runs while the world generates in the background.
+# If generation is not finished when it hits zero the countdown holds until it is.
+startCountdownSeconds: 5
+# Chunks generated around spawn before players are let in (0-16, 2 = a 5x5 chunk square).
+# Just the landing zone - the rest streams in as players move.
+spawnPregenChunkRadius: 2
+# Cancel startup if spawn preparation takes longer than this. Players stay in the lobby.
+worldGenTimeoutSeconds: 60
+
 materials:
   - AIR
   - ACACIA_LEAVES

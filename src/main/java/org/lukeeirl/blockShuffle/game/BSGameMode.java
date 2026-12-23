@@ -6,7 +6,8 @@ import org.bukkit.entity.Player;
 import java.util.UUID;
 
 public interface BSGameMode {
-    void startGame();
+    /** Called once the game world exists and its spawn area has been generated. */
+    void startGame(World gameWorld);
     void resetGame();
     void playerStandingOnBlock(Player player);
     void playerJoined(Player player);

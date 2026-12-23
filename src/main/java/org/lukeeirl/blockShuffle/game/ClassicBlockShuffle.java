@@ -64,13 +64,12 @@ public class ClassicBlockShuffle implements BSGameMode {
     }
 
     @Override
-    public void startGame() {
+    public void startGame(World gameWorld) {
         tasks.cancelAll();
+        this.currentGameWorld = gameWorld;
         this.inProgress = true;
         this.gameInstanceId = System.currentTimeMillis();
         this.ticksInRound = settingsGUI.getRoundTimeTicks();
-        String baseWorldName = "blockshuffle_" + this.gameInstanceId;
-        currentGameWorld = worldService.createLinkedWorlds(baseWorldName);
         String materialPath = "materials";
         this.materials = this.settings.getStringList(materialPath).stream().map(Material::getMaterial).collect(Collectors.toList());
 
@@ -96,7 +95,9 @@ public class ClassicBlockShuffle implements BSGameMode {
         inProgress = false;
         this.gameInstanceId = 0;
         BlockShuffle.logger.info("[Game State] Game ended — setInProgress(false) from resetGame()");
-        this.bossBar.removeAll();
+        if (this.bossBar != null) {
+            this.bossBar.removeAll();
+        }
         Bukkit.getScheduler().cancelTask(this.roundEndTask);
         tasks.cancelAll();
         if (this.creeperSoundTask != -1) {
@@ -131,8 +132,7 @@ public class ClassicBlockShuffle implements BSGameMode {
         }
 
         if (currentGameWorld != null) {
-            Bukkit.unloadWorld(currentGameWorld, false);
-            worldService.deleteWorld(currentGameWorld);
+            worldService.deleteWorlds(currentGameWorld);
             currentGameWorld = null;
         }
     }
