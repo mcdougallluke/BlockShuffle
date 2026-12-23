@@ -109,7 +109,6 @@ public class BlockShuffleCommand implements CommandExecutor, TabCompleter {
                 }
 
                 BlockShuffle.logger.info("[Game State] Admin started game — setInProgress(true) from /blockshuffle start");
-                Bukkit.broadcast(prefixedMessage(Component.text("The game is starting...", NamedTextColor.GREEN)));
                 gameManager.startGame();
                 break;
 
@@ -149,6 +148,12 @@ public class BlockShuffleCommand implements CommandExecutor, TabCompleter {
                 if (!gameManager.isInProgress()) {
                     player.sendMessage(prefixedMessage(
                             Component.text("There is no active game to spectate", NamedTextColor.RED)));
+                    return true;
+                }
+
+                if (gameManager.isStarting()) {
+                    player.sendMessage(prefixedMessage(
+                            Component.text("The game world is still generating - try again once it starts", NamedTextColor.YELLOW)));
                     return true;
                 }
 

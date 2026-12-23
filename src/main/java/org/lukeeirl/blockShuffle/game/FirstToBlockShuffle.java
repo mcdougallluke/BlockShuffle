@@ -73,18 +73,17 @@ public class FirstToBlockShuffle implements BSGameMode {
     }
 
     @Override
-    public void startGame() {
+    public void startGame(World gameWorld) {
         // Initialize game settings
         BlockShuffle.logger.info("[Game State] FirstTo game started — setInProgress(true) from startGame()");
         tasks.cancelAll();
+        this.currentGameWorld = gameWorld;
         this.inProgress = true;
         this.gameInstanceId = System.currentTimeMillis();
         this.hasHandledWin = false;
         this.gameStartTime = System.currentTimeMillis();
         this.blocksToWin = settingsGUI.getBlocksToWin();
 
-        String baseWorldName = "blockshuffle_" + this.gameInstanceId;
-        currentGameWorld = worldService.createLinkedWorlds(baseWorldName);
         String materialPath = "materials";
         this.materials = this.settings.getStringList(materialPath).stream().map(Material::getMaterial).collect(Collectors.toList());
 
@@ -182,8 +181,7 @@ public class FirstToBlockShuffle implements BSGameMode {
 
         // Unload and delete the game world
         if (currentGameWorld != null) {
-            Bukkit.unloadWorld(currentGameWorld, false);
-            worldService.deleteWorld(currentGameWorld);
+            worldService.deleteWorlds(currentGameWorld);
             currentGameWorld = null;
         }
     }
