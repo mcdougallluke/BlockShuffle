@@ -1,27 +1,53 @@
 package org.lukeeirl.blockShuffle.events;
 
+import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.*;
+import org.bukkit.event.world.SpawnChangeEvent;
+import org.bukkit.util.Vector;
 import org.lukeeirl.blockShuffle.BlockShuffle;
 import org.lukeeirl.blockShuffle.game.GameManager;
 import org.lukeeirl.blockShuffle.game.PlayerTracker;
 
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class PlayerListener implements Listener {
     private final BlockShuffle plugin;
     private final PlayerTracker playerTracker;
     private final GameManager gameManager;
+    private final Set<UUID> joinedSinceStartup = ConcurrentHashMap.newKeySet();
+    private volatile Location lobbySpawn;
 
     public PlayerListener(BlockShuffle plugin, PlayerTracker playerTracker, GameManager gameManager) {
         this.plugin = plugin;
         this.playerTracker = playerTracker;
         this.gameManager = gameManager;
+        this.lobbySpawn = gameManager.getLobbyWorld().getSpawnLocation();
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onSpawnChange(SpawnChangeEvent event) {
+        if (event.getWorld().equals(gameManager.getLobbyWorld())) {
+            lobbySpawn = event.getWorld().getSpawnLocation();
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInitialSpawn(AsyncPlayerSpawnLocationEvent event) {
+        // Paper can reuse coordinates from a missing match dimension in the lobby.
+        // Use a main-thread snapshot and only count logins that actually reach PlayerJoinEvent.
+        UUID id = event.getConnection().getProfile().getId();
+        if (id == null || !joinedSinceStartup.contains(id)) {
+            event.setSpawnLocation(lobbySpawn.clone());
+        }
     }
 
     @EventHandler
@@ -55,6 +81,18 @@ public class PlayerListener implements Listener {
         Player player = event.getPlayer();
         UUID uuid = player.getUniqueId();
 
+        if (joinedSinceStartup.add(uuid)) {
+            // The lobby spawn may have moved while Paper was loading the login chunk.
+            Location spawn = gameManager.getLobbyWorld().getSpawnLocation();
+            if (!player.getWorld().equals(spawn.getWorld()) || player.getLocation().distanceSquared(spawn) > 0.01) {
+                player.teleport(spawn);
+            }
+            player.setFallDistance(0f);
+            player.setVelocity(new Vector());
+            BlockShuffle.logger.info("[Lobby] First join after startup: " + player.getName()
+                    + " at " + player.getLocation().toBlockLocation());
+        }
+
         // Always call playerJoined to handle cleanup of stale spectators
         // even when no game is in progress
         if (gameManager.isInProgress() || playerTracker.getSpectators().contains(uuid)) {
@@ -69,6 +107,9 @@ public class PlayerListener implements Listener {
         World currentGameWorld = gameManager.getCurrentGameWorld();
 
         if (!gameManager.isInProgress() || !playerTracker.getUsersInGame().contains(uuid) || currentGameWorld == null) {
+            if (player.getWorld().equals(gameManager.getLobbyWorld()) && !event.isBedSpawn() && !event.isAnchorSpawn()) {
+                event.setRespawnLocation(gameManager.getLobbyWorld().getSpawnLocation());
+            }
             return;
         }
 
@@ -78,8 +119,7 @@ public class PlayerListener implements Listener {
             spawn = currentGameWorld.getSpawnLocation();
         }
 
-        spawn = spawn.clone().add((Math.random() - 0.5) * 2, 0, (Math.random() - 0.5) * 2);
-
+        // Keep the validated landing position, including on narrow terrain.
         event.setRespawnLocation(spawn);
         Location finalSpawn = spawn.clone();
         Bukkit.getScheduler().runTaskLater(plugin, () -> {

@@ -16,6 +16,7 @@ import java.util.Objects;
 import java.util.logging.Logger;
 
 public final class BlockShuffle extends JavaPlugin {
+    private GameManager gameManager;
     private File settingsFile;
     private File skipsFile;
     private File creeperFile;
@@ -42,6 +43,7 @@ public final class BlockShuffle extends JavaPlugin {
         SkipManager skipManager = new SkipManager(skipsFile, skipsConfig, statsManager);
         CreeperManager creeperManager = new CreeperManager(creeperFile, creeperConfig);
         GameManager gameManager = new GameManager(playerTracker, this, settings, settingsGUI, skipManager, statsManager, creeperManager);
+        this.gameManager = gameManager;
         PlayerListener playerListener = new PlayerListener(this, playerTracker, gameManager);
         Objects.requireNonNull(this.getCommand("blockshuffle")).setExecutor(new BlockShuffleCommand(playerTracker, gameManager, settingsGUI));
         Objects.requireNonNull(this.getCommand("skipblock")).setExecutor(new SkipBlockCommand(gameManager, playerTracker));
@@ -59,7 +61,9 @@ public final class BlockShuffle extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        // Plugin shutdown logic
+        if (this.gameManager != null) {
+            this.gameManager.shutdown();
+        }
     }
 
     private void createSettingsFile() {
